@@ -290,6 +290,12 @@ body {
   margin-bottom: 10px;
 }
 
+.total-delta-row {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
 .total-sub {
   font-size: 13px;
   color: var(--text3);
@@ -357,21 +363,100 @@ body {
   box-shadow: var(--shadow);
 }
 
+.genre-card-head {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  margin-bottom: 10px;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.genre-card-head:disabled { cursor: default; }
+
+.genre-card-toprow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.genre-card-toprow i {
+  color: var(--text3);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
 .genre-card-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
   font-size: 12px;
   color: var(--text3);
-  margin-bottom: 6px;
+}
+
+.genre-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.genre-card-name-text {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.genre-card-amountrow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .genre-card-amount {
   font-size: 18px;
   font-weight: 700;
-  margin-bottom: 10px;
   letter-spacing: -0.5px;
 }
+
+.genre-card-delta { font-size: 12px; font-weight: 600; }
+
+.genre-card-items {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.genre-item-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.genre-item-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.genre-item-delta { font-size: 12px; font-weight: 600; flex-shrink: 0; }
+
+.genre-item-amount { font-size: 13px; font-weight: 700; flex-shrink: 0; }
 
 .progress-bar {
   height: 4px;
@@ -383,7 +468,7 @@ body {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--blue), var(--purple));
+  /* 背景色はジャンル色をインラインスタイルで指定する（A2） */
   border-radius: 999px;
   transition: width 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
 }

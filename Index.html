@@ -121,6 +121,10 @@
         <div class="total-card">
           <div class="total-label">総資産額（最新月）</div>
           <div class="total-value" x-text="formatCurrency(latestTotal)"></div>
+          <div class="total-delta-row" x-show="latestDelta !== null" x-cloak>
+            <span :class="deltaClass(latestDelta)"
+              x-text="formatMonth(latestDeltaMonth) + '比 ' + formatDelta(latestDelta) + (latestPrevTotal !== 0 ? '（' + (latestDelta === 0 ? '±' : (latestDelta > 0 ? '+' : '−')) + Math.abs(latestDelta / latestPrevTotal * 100).toFixed(1) + '%）' : '')"></span>
+          </div>
           <div class="total-sub">
             <span x-text="latestMonth ? formatMonth(latestMonth) + ' 時点' : 'まだデータがありません'"></span>
             <span x-show="latestUpdatedAt" style="margin-left: 8px; font-size: 0.9em; opacity: 0.8;" x-text="'（最終更新: ' + formatDateTime(latestUpdatedAt) + '）'"></span>
@@ -133,12 +137,38 @@
           <div class="genre-grid">
             <template x-for="gt in latestGenreTotals" :key="gt.genre_name">
               <div class="genre-card">
-                <div class="genre-card-name" x-text="gt.genre_name"></div>
-                <div class="genre-card-amount" x-text="formatCurrency(gt.total)"></div>
+                <button class="genre-card-head" type="button"
+                  @click="toggleDashGenre(gt.genre_name)"
+                  :disabled="!dashGenreExpandable(gt.genre_name)"
+                  :aria-expanded="expandedDashGenres.includes(gt.genre_name)">
+                  <span class="genre-card-toprow">
+                    <span class="genre-card-name">
+                      <span class="genre-dot" :style="`background:${genreColor(gt.genre_name)}`"></span>
+                      <span class="genre-card-name-text" x-text="gt.genre_name"></span>
+                    </span>
+                    <i class="fas" x-show="dashGenreExpandable(gt.genre_name)"
+                      :class="expandedDashGenres.includes(gt.genre_name) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                  </span>
+                  <span class="genre-card-amountrow">
+                    <span class="genre-card-amount" x-text="formatCurrency(gt.total)"></span>
+                    <span class="genre-card-delta" x-show="dashGenreDelta(gt.genre_name) !== null"
+                      :class="deltaClass(dashGenreDelta(gt.genre_name))"
+                      x-text="formatDelta(dashGenreDelta(gt.genre_name))"></span>
+                  </span>
+                </button>
                 <div class="progress-bar">
-                  <div class="progress-fill" :style="`width:${latestTotal>0 ? (gt.total/latestTotal*100).toFixed(1) : 0}%`"></div>
+                  <div class="progress-fill" :style="`width:${latestTotal>0 ? (gt.total/latestTotal*100).toFixed(1) : 0}%; background:${genreColor(gt.genre_name)}`"></div>
                 </div>
                 <div class="genre-card-pct" x-text="`${latestTotal>0 ? ((gt.total/latestTotal)*100).toFixed(1) : '0.0'}%`"></div>
+                <div class="genre-card-items" x-show="expandedDashGenres.includes(gt.genre_name)" x-transition>
+                  <template x-for="it in dashGenreItems(gt.genre_name)" :key="it.item_id">
+                    <div class="genre-item-row">
+                      <span class="genre-item-name" x-text="it.item_name"></span>
+                      <span class="genre-item-delta" x-show="it.delta !== null" :class="deltaClass(it.delta)" x-text="formatDelta(it.delta)"></span>
+                      <span class="genre-item-amount" x-text="formatCurrency(it.amount)"></span>
+                    </div>
+                  </template>
+                </div>
               </div>
             </template>
           </div>

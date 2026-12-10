@@ -71,6 +71,11 @@ function assetApp() {
     latestMonth:        '',
     latestUpdatedAt:    '',
     latestGenreTotals:  [],        // [{genre_name, total}]
+    latestDelta:        null,      // 最新月の前月比（比較対象がない場合は null）
+    latestDeltaMonth:   '',        // 前月比の比較対象月 'YYYY-MM'
+    latestPrevTotal:    0,         // 前月比の比較対象月の総資産（％表示用）
+    genreColorMap:      {},        // {genre_name: color} ジャンル色の対応表
+    expandedDashGenres: [],        // ダッシュボードで展開中のジャンル名
 
     // --- 入力タブ ---
     inputMonth:       '',
@@ -183,6 +188,7 @@ function assetApp() {
             ...new Set(this.categories.filter(c => c.is_active).map(c => c.genre_id))
           ];
 
+          this.buildGenreColorMap();
           this.computeDashboard();
           this.loading = false;
 
@@ -259,6 +265,9 @@ function assetApp() {
         this.latestMonth       = '';
         this.latestUpdatedAt   = '';
         this.latestGenreTotals = [];
+        this.latestDelta       = null;
+        this.latestDeltaMonth  = '';
+        this.latestPrevTotal   = 0;
         return;
       }
       // allMonthlyData は月昇順なので末尾が最新
@@ -269,6 +278,101 @@ function assetApp() {
       this.latestGenreTotals = Object.entries(latest.genreTotals || {})
         .map(([genre_name, total]) => ({ genre_name, total }))
         .sort((a, b) => b.total - a.total);
+      // A1: 直近の記録月との差分（前月比）を計算する
+      const prev = this.prevRecordedMonthData(latest.month);
+      if (prev) {
+        this.latestDelta      = latest.total - prev.total;
+        this.latestDeltaMonth = prev.month;
+        this.latestPrevTotal  = prev.total;
+      } else {
+        this.latestDelta      = null;
+        this.latestDeltaMonth = '';
+        this.latestPrevTotal  = 0;
+      }
+    },
+
+    /**
+     * A2: ジャンル名 → 色の対応表を構築する。
+     * マスタ（categories）の出現順を優先し、データにだけ存在するジャンルを後ろに足す。
+     */
+    buildGenreColorMap() {
+      const names = [];
+      (this.categories || []).forEach(c => {
+        if (c.genre_name && !names.includes(c.genre_name)) names.push(c.genre_name);
+      });
+      (this.allMonthlyData || []).forEach(d => {
+        Object.keys(d.genreTotals || {}).forEach(g => {
+          if (!names.includes(g)) names.push(g);
+        });
+      });
+      const map = {};
+      names.forEach((name, i) => { map[name] = CHART_COLORS[i % CHART_COLORS.length]; });
+      this.genreColorMap = map;
+    },
+
+    /**
+     * A2: ジャンル名に対応する色を返す
+     */
+    genreColor(name) {
+      return this.genreColorMap[name] || CHART_COLORS[0];
+    },
+
+    /**
+     * A3: ダッシュボードのジャンルカードの開閉を切り替える
+     */
+    toggleDashGenre(name) {
+      const idx = this.expandedDashGenres.indexOf(name);
+      if (idx >= 0) this.expandedDashGenres.splice(idx, 1);
+      else           this.expandedDashGenres.push(name);
+    },
+
+    /**
+     * A3: 最新月におけるジャンルの項目内訳を返す。
+     * [{item_id, item_name, amount, delta}]（金額降順）。
+     * 最新月と比較月の両方で金額がない項目は含めない。
+     * 比較対象月がない場合は delta は null。
+     */
+    dashGenreItems(genreName) {
+      if (!this.allMonthlyData || this.allMonthlyData.length === 0) return [];
+      const latest = this.allMonthlyData[this.allMonthlyData.length - 1];
+      const prev = this.prevRecordedMonthData(latest.month);
+      const latestRecords = latest.records || {};
+      const prevRecords = prev ? (prev.records || {}) : {};
+      return this.categories
+        .filter(c => c.genre_name === genreName)
+        .map(c => {
+          const amount = Number(latestRecords[c.item_id]) || 0;
+          const prevAmount = Number(prevRecords[c.item_id]) || 0;
+          return {
+            item_id:    c.item_id,
+            item_name:  c.item_name,
+            amount:     amount,
+            prevAmount: prevAmount,
+            delta:      prev ? amount - prevAmount : null,
+          };
+        })
+        .filter(it => it.amount !== 0 || it.prevAmount !== 0)
+        .sort((a, b) => b.amount - a.amount);
+    },
+
+    /**
+     * A3: ジャンル合計の前月比（比較対象月がない場合は null）
+     */
+    dashGenreDelta(genreName) {
+      if (!this.allMonthlyData || this.allMonthlyData.length === 0) return null;
+      const latest = this.allMonthlyData[this.allMonthlyData.length - 1];
+      const prev = this.prevRecordedMonthData(latest.month);
+      if (!prev) return null;
+      const cur = (latest.genreTotals || {})[genreName] || 0;
+      const prv = (prev.genreTotals || {})[genreName] || 0;
+      return cur - prv;
+    },
+
+    /**
+     * A3: ジャンルカードを展開できるか（表示できる項目が1件以上あるか）
+     */
+    dashGenreExpandable(genreName) {
+      return this.dashGenreItems(genreName).length > 0;
     },
 
     /**
@@ -309,7 +413,7 @@ function assetApp() {
           labels,
           datasets: [{
             data,
-            backgroundColor: CHART_COLORS.slice(0, labels.length),
+            backgroundColor: labels.map(l => this.genreColor(l)),
             borderWidth: 2,
             borderColor: '#1e293b',
             hoverBorderColor: '#1e293b',
@@ -346,7 +450,7 @@ function assetApp() {
       if (pieChartInstance) {
         pieChartInstance.data.labels    = labels;
         pieChartInstance.data.datasets[0].data            = data;
-        pieChartInstance.data.datasets[0].backgroundColor = CHART_COLORS.slice(0, labels.length);
+        pieChartInstance.data.datasets[0].backgroundColor = labels.map(l => this.genreColor(l));
         pieChartInstance.update();
       } else {
         pieChartInstance = new Chart(ctx, chartConfig);
@@ -388,10 +492,10 @@ function assetApp() {
             this.allMonthlyData.flatMap(d => Object.keys(d.genreTotals || {}))
           )
         ];
-        datasets = allGenres.map((genre, i) => ({
+        datasets = allGenres.map((genre) => ({
           label: genre,
           data:  this.allMonthlyData.map(d => (d.genreTotals || {})[genre] || 0),
-          backgroundColor: CHART_COLORS[i % CHART_COLORS.length],
+          backgroundColor: this.genreColor(genre),
           borderRadius: 4,
           borderSkipped: false,
           stack: 'stack',
@@ -832,6 +936,8 @@ function assetApp() {
           if (result.success) {
             // フロントエンドのマスタを更新
             this.categories = flat;
+            // A2: マスタ変更にジャンル色を追従させる
+            this.buildGenreColorMap();
             // 入力フォームの展開状態を再計算
             this.expandedGenres = [
               ...new Set(flat.filter(c => c.is_active).map(c => c.genre_id))
@@ -873,6 +979,7 @@ function assetApp() {
           if (!this.monthList.includes(this.selectedPieMonth)) {
             this.selectedPieMonth = this.monthList[0] || this.currentMonth;
           }
+          this.buildGenreColorMap();
           this.computeDashboard();
           this.$nextTick(() => {
             this.updatePieChart();
